@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bestie Dandelion</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #04060c;
+      color: #f7f9ff;
+      font-family: "Courier New", Courier, monospace;
+      overflow: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas#stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+    }
+
+    .step-panel {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      z-index: 3;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .step-panel.hidden {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+      pointer-events: none;
+    }
+
+    .question-text {
+      max-width: min(90vw, 620px);
+      font-size: clamp(19px, 3.4vw, 30px);
+      font-weight: 700;
+      line-height: 1.45;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+      text-shadow:
+        0 0 16px rgba(145, 205, 255, 0.55),
+        0 0 32px rgba(255, 145, 205, 0.25),
+        0 2px 12px rgba(0, 0, 0, 0.92);
+      margin-bottom: 24px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      max-width: min(92vw, 640px);
+    }
+
+    .choice-btn {
+      background: rgba(24, 42, 74, 0.88);
+      color: #f3f8ff;
+      border: 1px solid rgba(155, 210, 255, 0.72);
+      border-radius: 8px;
+      padding: 11px 22px;
+      font-family: "Courier New", Courier, monospace;
+      font-size: clamp(12.5px, 1.7vw, 15px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(110, 180, 255, 0.28);
+      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .choice-btn:hover {
+      background: rgba(45, 76, 128, 0.96);
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 0 26px rgba(150, 215, 255, 0.5);
+    }
+
+    .choice-btn:active {
+      transform: scale(0.98);
+    }
+
+    .final-caption {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(28px, 6vh, 58px);
+      transform: translateX(-50%) translateY(12px);
+      width: min(92vw, 700px);
+      text-align: center;
+      font-size: clamp(14px, 2.3vw, 20px);
+      font-weight: 700;
+      line-height: 1.5;
+      letter-spacing: 0.04em;
+      color: #f8fbff;
+      text-shadow:
+        0 0 14px rgba(175, 225, 255, 0.75),
+        0 0 28px rgba(255, 195, 230, 0.35),
+        0 2px 10px rgba(0, 0, 0, 0.92);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 2;
+      transition: opacity 1s ease, transform 1s ease;
+    }
+
+    .final-caption.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .hint {
+      position: fixed;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: rgba(210, 225, 250, 0.36);
+      pointer-events: none;
+      z-index: 2;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    .hint.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <!-- Step 1 -->
+  <div class="step-panel" id="step1">
+    <div class="question-text">bestie aku cantik ga sih</div>
+    <div class="btn-row">
+      <button class="choice-btn" id="btnStep1" type="button">IYAA CANTIK BANGETTTT</button>
+    </div>
+  </div>
+
+  <!-- Step 2 -->
+  <div class="step-panel hidden" id="step2">
+    <div class="question-text">siapa yg paling cantik di muka bumi</div>
+    <div class="btn-row">
+      <button class="choice-btn step2-opt" type="button">veloz</button>
+      <button class="choice-btn step2-opt" type="button">pelos 1</button>
+      <button class="choice-btn step2-opt" type="button">pelos 2</button>
+    </div>
+  </div>
+
+  <!-- Step 3 Caption -->
+  <div class="final-caption" id="finalCaption">
+    makasi uda jadi bekstik gua seto
+  </div>
+
+  <div class="hint" id="hint">klik atau sentuh layar untuk hembuskan angin lagi</div>
+
+  <script>
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+
+    const step1El = document.getElementById("step1");
+    const step2El = document.getElementById("step2");
+    const btnStep1El = document.getElementById("btnStep1");
+    const step2Opts = document.querySelectorAll(".step2-opt");
+    const finalCaptionEl = document.getElementById("finalCaption");
+    const hintEl = document.getElementById("hint");
+
+    let w = 0;
+    let h = 0;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    let currentStep = 1; // 1 = step1, 2 = step2, 3 = dandelion
+    let dandelionStart = 0;
+    let captionShown = false;
+
+    const attachedSeeds = [];
+    const flyingSeeds = [];
+    const windStreaks = [];
+
+    function resize() {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildDandelionSeeds();
+    }
+
+    function getFlowerCenter() {
+      return {
+        x: w * 0.44,
+        y: h * 0.37
+      };
+    }
+
+    // Membangun benih-benih dandelion di sekitar kepala bunga
+    function buildDandelionSeeds() {
+      attachedSeeds.length = 0;
+      const headR = Math.max(46, Math.min(w, h) * 0.11);
+      const count = 95;
+
+      for (let i = 0; i < count; i++) {
+        // Sudut lebih banyak di bagian atas & sisi kanan/kiri agar berbentuk bola dandelion penuh
+        const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
+        const ringFactor = 0.42 + Math.random() * 0.58;
+        const len = headR * ringFactor;
+
+        // Benih di sisi kanan & atas lebih mudah terlepas tertiup angin dari kiri ke kanan
+        const windBias = Math.cos(angle) * 0.5 + 0.5;
+        const detachTime = 0.7 + Math.random() * 2.2 - windBias * 0.35;
+
+        attachedSeeds.push({
+          angle,
+          len,
+          stemLen: len * (0.68 + Math.random() * 0.16),
+          pappusR: 3.5 + Math.random() * 3.5,
+          phase: Math.random() * Math.PI * 2,
+          detachTime: Math.max(0.55, detachTime),
+          detached: false
+        });
+      }
+    }
+
+    function spawnFlyingSeed(fc, seed) {
+      const startX = fc.x + Math.cos(seed.angle) * seed.len;
+      const startY = fc.y + Math.sin(seed.angle) * seed.len;
+
+      flyingSeeds.push({
+        x: startX,
+        y: startY,
+        vx: 1.4 + Math.random() * 2.2,
+        vy: -0.45 + (Math.random() - 0.5) * 0.9,
+        angle: seed.angle + (Math.random() - 0.5) * 0.4,
+        rotSpeed: (Math.random() - 0.5) * 0.04,
+        pappusR: seed.pappusR,
+        stemLen: seed.stemLen * 0.75,
+        phase: seed.phase,
+        alpha: 1
+      });
+    }
+
+    function spawnWindStreak() {
+      windStreaks.push({
+        x: -40 - Math.random() * 80,
+        y: h * (0.14 + Math.random() * 0.58),
+        len: 70 + Math.random() * 110,
+        speed: 5.5 + Math.random() * 4.5,
+        alpha: 0.12 + Math.random() * 0.16
+      });
+    }
+
+    function goToStep2() {
+      if (currentStep !== 1) return;
+      currentStep = 2;
+      step1El.classList.add("hidden");
+      setTimeout(() => {
+        step2El.classList.remove("hidden");
+      }, 180);
+    }
+
+    function startDandelionStep() {
+      currentStep = 3;
+      step2El.classList.add("hidden");
+      hintEl.classList.add("show");
+      captionShown = false;
+      finalCaptionEl.classList.remove("show");
+      flyingSeeds.length = 0;
+      windStreaks.length = 0;
+      buildDandelionSeeds();
+      dandelionStart = performance.now();
+
+      for (let i = 0; i < 14; i++) {
+        setTimeout(() => spawnWindStreak(), i * 180);
+      }
+    }
+
+    function drawTuft(x, y, angle, stemLen, pappusR, alpha, phase, t) {
+      const sway = Math.sin(t * 2.8 + phase) * 0.08;
+      const a = angle + sway;
+      const tipX = x + Math.cos(a) * stemLen;
+      const tipY = y + Math.sin(a) * stemLen;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+      // Tangkai benih tipis
+      ctx.strokeStyle = "rgba(225, 240, 255, 0.72)";
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      // Mahkota bulu halus (pappus) di ujung benih
+      const rays = 7;
+      ctx.strokeStyle = "rgba(245, 250, 255, 0.85)";
+      ctx.lineWidth = 0.75;
+      for (let r = 0; r < rays; r++) {
+        const ra = a + ((r - (rays - 1) / 2) / rays) * 1.45;
+        const rx = tipX + Math.cos(ra) * pappusR;
+        const ry = tipY + Math.sin(ra) * pappusR;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(rx, ry);
+        ctx.stroke();
+      }
+
+      // Titik cahaya kecil di ujung benih
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 1.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function render(now) {
+      ctx.fillStyle = "rgba(4, 6, 12, 0.28)";
+      ctx.fillRect(0, 0, w, h);
+
+      const t = now * 0.001;
+
+      // Ambient partikel cahaya lembut di latar
+      for (let i = 0; i < 18; i++) {
+        const px = ((i * 197 + t * 18) % (w + 40)) - 20;
+        const py = ((i * 131 + Math.sin(t * 0.7 + i) * 28) % h);
+        const a = 0.12 + 0.1 * Math.sin(t * 2 + i);
+        ctx.fillStyle = `rgba(175, 215, 255, ${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (currentStep !== 3) {
+        requestAnimationFrame(render);
+        return;
+      }
+
+      const elapsed = (now - dandelionStart) * 0.001;
+      const fc = getFlowerCenter();
+      const baseY = h * 0.84;
+
+      // Garis hembusan angin dari kiri ke kanan
+      if (Math.random() < 0.09) {
+        spawnWindStreak();
+      }
+      for (let i = windStreaks.length - 1; i >= 0; i--) {
+        const ws = windStreaks[i];
+        ws.x += ws.speed;
+        ws.y += Math.sin(t * 2 + i) * 0.45;
+        if (ws.x - ws.len > w + 50) {
+          windStreaks.splice(i, 1);
+          continue;
+        }
+        const grad = ctx.createLinearGradient(ws.x - ws.len, ws.y, ws.x, ws.y);
+        grad.addColorStop(0, "rgba(170, 220, 255, 0)");
+        grad.addColorStop(0.7, `rgba(185, 230, 255, ${ws.alpha})`);
+        grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.save();
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(ws.x - ws.len, ws.y);
+        ctx.quadraticCurveTo(ws.x - ws.len * 0.5, ws.y - 6, ws.x, ws.y + 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Pendar cahaya lembut di sekitar bunga dandelion
+      const glowR = Math.max(90, Math.min(w, h) * 0.2);
+      const rad = ctx.createRadialGradient(fc.x, fc.y, 6, fc.x, fc.y, glowR);
+      rad.addColorStop(0, "rgba(210, 235, 255, 0.2)");
+      rad.addColorStop(0.55, "rgba(130, 180, 245, 0.07)");
+      rad.addColorStop(1, "rgba(4, 6, 12, 0)");
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.arc(fc.x, fc.y, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Batang bunga dandelion yang melengkung lembut tertiup angin
+      const windBend = Math.min(28, 8 + elapsed * 5) + Math.sin(t * 2.2) * 5;
+      ctx.save();
+      ctx.strokeStyle = "rgba(155, 215, 175, 0.78)";
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(fc.x - 8, baseY);
+      ctx.quadraticCurveTo(
+        fc.x + windBend * 0.55,
+        (fc.y + baseY) * 0.52,
+        fc.x,
+        fc.y
+      );
+      ctx.stroke();
+
+      // Inti bulat tengah kepala dandelion
+      ctx.fillStyle = "rgba(255, 236, 170, 0.9)";
+      ctx.beginPath();
+      ctx.arc(fc.x, fc.y, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Benih yang masih menempel & terlepas satu per satu tertiup angin
+      for (let i = 0; i < attachedSeeds.length; i++) {
+        const s = attachedSeeds[i];
+        if (!s.detached && elapsed >= s.detachTime) {
+          s.detached = true;
+          spawnFlyingSeed(fc, s);
+        }
+        if (!s.detached) {
+          const appearAlpha = Math.min(1, elapsed / 0.55);
+          drawTuft(fc.x, fc.y, s.angle, s.len, s.pappusR, appearAlpha, s.phase, t);
+        }
+      }
+
+      // Benih-benih dandelion yang melayang tertiup angin
+      for (let i = flyingSeeds.length - 1; i >= 0; i--) {
+        const fs = flyingSeeds[i];
+        const gust = 0.045 + 0.025 * Math.sin(t * 3.1 + fs.phase);
+        fs.vx += gust;
+        fs.vy += Math.sin(t * 2.6 + fs.phase) * 0.018 - 0.006;
+        fs.x += fs.vx;
+        fs.y += fs.vy;
+        fs.angle += fs.rotSpeed;
+
+        if (fs.x > w + 60 || fs.y < -60 || fs.y > h + 60) {
+          fs.alpha -= 0.04;
+        }
+
+        drawTuft(fs.x, fs.y, fs.angle, fs.stemLen, fs.pappusR, fs.alpha, fs.phase, t);
+
+        if (fs.alpha <= 0 || fs.x > w + 120) {
+          flyingSeeds.splice(i, 1);
+        }
+      }
+
+      // Tampilkan tulisan penutup setelah angin & benih dandelion mulai mengalir
+      if (!captionShown && elapsed >= 1.15) {
+        captionShown = true;
+        finalCaptionEl.classList.add("show");
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    btnStep1El.addEventListener("click", goToStep2);
+
+    step2Opts.forEach((btn) => {
+      btn.addEventListener("click", startDandelionStep);
+    });
+
+    window.addEventListener("pointerdown", () => {
+      if (currentStep === 3) {
+        startDandelionStep();
+      }
+    });
+
+    window.addEventListener("resize", resize);
+    resize();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
